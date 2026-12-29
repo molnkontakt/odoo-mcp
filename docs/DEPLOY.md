@@ -318,9 +318,12 @@ App registration (single tenant):
 - **Expose an API**: Application ID URI `api://<client id>` and the scopes
   `odoo.read`, `odoo.write`, `odoo.critical`, `odoo.prod` — the server's
   `odoo:*` scopes with a dot instead of the colon. `api.requestedAccessTokenVersion = 2`.
-- **Optional claims** on the access token: `email`, `upn`. The caller is
-  identified by `email` → `preferred_username` → `upn`; with
-  `ODOO_<NAME>_IMPERSONATE=1` that value must equal the Odoo user's login.
+- **Optional claims** on the access token: `email`, `upn`. They only name the
+  caller in the audit log (`preferred_username` → `upn` → `email`).
+- With `ODOO_<NAME>_IMPERSONATE=1` the caller is matched on the immutable `oid`
+  claim, so each Odoo user must have it as `oauth_uid` (*OAuth User ID*). E-mail
+  and login are not used: Entra's `email` follows the mailbox's primary address.
+  A token without `oid` is refused.
 - Every tier scope is *required* on the token (AzureProvider validates them all),
   so a client must be granted the full set; the per-tool tiers are still
   enforced by `@requires_scope`. Restrict who may sign in on the Entra side

@@ -584,6 +584,7 @@ class TestEntraScopes:
         monkeypatch.setattr(auth, "_current_token", lambda: token)
         ident = auth.current_identity()
         assert ident.actor == "anna@example.com"
+        assert ident.odoo_login == "o-1"
         assert SCOPE_WRITE in ident.scopes and SCOPE_READ in ident.scopes
         auth.check_scopes(SCOPE_WRITE)
         with pytest.raises(ScopeDenied):
@@ -593,4 +594,41 @@ class TestEntraScopes:
         auth.set_auth_settings(auth.load_auth_settings(ENTRA_ENV))
         token = FakeToken(["odoo.read"], claims={"sub": "s", "upn": "per@example.com"})
         monkeypatch.setattr(auth, "_current_token", lambda: token)
-        assert auth.current_identity().actor == "per@example.com"
+        ident = auth.current_identity()
+        assert ident.actor == "per@example.com"
+        assert ident.odoo_login is None  # no oid: never impersonate by a mutable claim
+
+    @pytest.mark.parametrize("claims, expected", [
+        ({"sub": "s", "oid": "o-1", "email": "anna@new.example"}, "o-1"),
+        ({"sub": "s", "email": "anna@new.example"}, None),
+    ])
+    def test_impersonation_sends_the_oid_or_refuses(self, monkeypatch, claims, expected):
+        from types import SimpleNamespace
+
+        from odoo_mcp.client import OdooClient
+
+        auth.set_auth_settings(auth.load_auth_settings(ENTRA_ENV))
+        monkeypatch.setattr(auth, "_current_token", lambda: FakeToken(["odoo.read"], claims=claims))
+        calls = []
+        fake = SimpleNamespace(
+            instance="x", uid=1, config=SimpleNamespace(db="d", password="p"),
+            _models=SimpleNamespace(execute_kw=lambda *a: calls.append(a)),
+        )
+        if expected is None:
+            with pytest.raises(PermissionError):
+                OdooClient._execute_as_caller(fake, "res.company", "search", [], {})
+            assert calls == []
+        else:
+            OdooClient._execute_as_caller(fake, "res.company", "search", [], {})
+            assert calls[0][4] == "execute_as"
+            assert calls[0][5][0] == expected
+
+    def test_changed_primary_email_does_not_change_the_entra_identity(self, monkeypatch):
+        auth.set_auth_settings(auth.load_auth_settings(ENTRA_ENV))
+        token = FakeToken(["odoo.read"], claims={"sub": "s", "oid": "o-1",
+                                                 "email": "anna@new.example",
+                                                 "upn": "anna@example.com"})
+        monkeypatch.setattr(auth, "_current_token", lambda: token)
+        ident = auth.current_identity()
+        assert ident.odoo_login == "o-1"
+        assert ident.actor == "anna@example.com"

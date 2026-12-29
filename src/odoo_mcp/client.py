@@ -200,12 +200,14 @@ class OdooClient:
         from odoo_mcp.auth import current_identity  # local import: auth imports instances
 
         identity = current_identity()
-        # actor = email claim, else preferred_username/name, else sub. With Authentik's
+        # odoo_login = email claim, else preferred_username/name, else sub. With Authentik's
         # sub_mode=user_email the sub *is* the login, so a sub-only token is fine too.
-        if not identity.authenticated or not identity.actor:
+        # Entra mode: the object id (`oid`), which the gateway matches on oauth_uid.
+        if not identity.authenticated or not identity.odoo_login:
             raise PermissionError(
                 f"Instance '{self.instance}' runs calls as the caller, but the request "
-                "carries no identity (no OAuth token, or a token without sub/email claims)."
+                "carries no identity (no OAuth token, or a token without sub/email claims; "
+                "Entra: without oid)."
             )
         return self._models.execute_kw(
             self.config.db,
@@ -213,7 +215,7 @@ class OdooClient:
             self.config.password,
             "mcp.gateway",
             "execute_as",
-            [identity.actor, model, method, args, kwargs],
+            [identity.odoo_login, model, method, args, kwargs],
             {},
         )
 
