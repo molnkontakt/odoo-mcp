@@ -140,13 +140,15 @@ class Identity:
     """Who is calling, as far as this server can tell.
 
     `actor` is for humans reading the audit log; `actor_sub` is the stable
-    identifier to correlate on, because emails get renamed.
+    identifier to correlate on, because emails get renamed. `odoo_login` is the
+    key the impersonation gateway looks the Odoo user up by.
     """
 
     actor: str | None = None
     actor_sub: str | None = None
     client_id: str | None = None
     scopes: tuple[str, ...] = ()
+    odoo_login: str | None = None
 
     @property
     def authenticated(self) -> bool:
@@ -503,6 +505,10 @@ def _current_token() -> Any | None:
         return None
 
 
+def _first_claim(claims: dict[str, Any], *names: str) -> Any:
+    return next((claims[name] for name in names if claims.get(name)), None)
+
+
 def current_identity() -> Identity:
     """Resolve the caller from the access token of the request in flight."""
     if not get_auth_settings().enabled:
@@ -514,18 +520,22 @@ def current_identity() -> Identity:
 
     claims: dict[str, Any] = getattr(token, "claims", None) or {}
     sub = claims.get("sub")
-    actor = (
-        claims.get("email")
-        or claims.get("preferred_username")
-        or claims.get("upn")
-        or claims.get("name")
-        or sub
-    )
+    if get_auth_settings().mode == "entra":
+        # Entra's `email` is the mailbox's primary address: it changes without the
+        # sign-in name changing, and it is not proof of identity. Impersonate by the
+        # immutable object id (res.users.oauth_uid); no `oid` means no match, never a
+        # fallback to a mutable claim. The sign-in name is what the audit log shows.
+        actor = _first_claim(claims, "preferred_username", "upn", "email", "name", "sub")
+        login = claims.get("oid")
+    else:
+        actor = _first_claim(claims, "email", "preferred_username", "upn", "name", "sub")
+        login = actor
     return Identity(
         actor=str(actor) if actor else None,
         actor_sub=str(sub) if sub else None,
         client_id=getattr(token, "client_id", None) or claims.get("azp"),
         scopes=tuple(sorted(expand_scopes(getattr(token, "scopes", ())))),
+        odoo_login=str(login) if login else None,
     )
 
 
