@@ -306,6 +306,31 @@ submitted, approved or posted.
 
 **Returns:** `{expense_id, name, state, employee, company, category, total_amount, currency, date, payment_mode, attachment_id}`.
 
+## Service billing
+
+Recurring customer invoicing from a service register. Needs the addon
+`provider_service_billing`; without it both tools answer "module not installed".
+The addon does the calculation, checks the caller's rights and keeps a ledger so
+nothing is invoiced twice. Don't build these invoices with `odoo_create_invoice`:
+the ledger would not know about them.
+
+### `odoo_preview_service_billing(instance, period, partner_ids?, company_id?)`
+
+Read scope. What would be invoiced for `period` (`YYYY-MM`; quarterly customers
+appear in the last month of the quarter). Creates no invoices. Per customer: `status`, lines,
+totals and `issues`. Only `ready` customers can be created.
+
+**Returns:** `{period, company_id, ready_partner_ids, ready_total_untaxed, issues, invoices}`.
+
+### `odoo_create_service_billing_drafts(instance, period, partner_ids, expected_total_untaxed, company_id?)`
+
+Write scope, audit-logged, drafts only: nothing is posted or sent. Runs the
+preview again and creates nothing unless every listed customer is `ready` and
+their total equals `expected_total_untaxed`.
+
+**Returns:** `{period, company_id, created_count, created_total_untaxed, all_created, invoices}`.
+One customer can fail without stopping the others; check `all_created`.
+
 ## Calendar and To-do
 
 Curated tools for Odoo's Calendar (`calendar.event`) and To-do app (a

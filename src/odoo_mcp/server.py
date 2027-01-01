@@ -75,6 +75,7 @@ def main() -> None:
         expenses,
         read,
         receivables,
+        service_billing,
         todos,
         write_critical,
         write_safe,
