@@ -128,6 +128,7 @@ missing, instead of surfacing an XML-RPC fault:
 | `hr_expense` (Expenses app) | `odoo_create_expense`, `odoo_list_employees`, `odoo_list_expense_categories` | those three tools answer "module not installed"; everything else works |
 | `calendar` (Calendar app) | `odoo_create_calendar_event`, `odoo_update_calendar_event`, `odoo_archive_calendar_event` | those three tools answer "module not installed" |
 | `project_todo` (To-do app) | `odoo_list_todos`, `odoo_create_todo`, `odoo_update_todo`, `odoo_set_todo_state` | those four tools answer "module not installed" |
+| `provider_service_billing` (service register billing) | `odoo_preview_service_billing`, `odoo_create_service_billing_drafts` | those two tools answer "module not installed" |
 | `account_invoice_reminder` (OCA) | reminder level/date columns in `odoo_overdue_invoices` and `odoo_customer_statement` | the columns are left out |
 | `odoo_mcp_gateway` (this repo, `addons/`) | act-as-caller: every call runs as the OAuth user, with that user's Odoo rights | run with `ODOO_<NAME>_IMPERSONATE` unset; all calls use the service account's rights |
 
